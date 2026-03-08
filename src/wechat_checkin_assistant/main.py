@@ -37,6 +37,15 @@ def parse_args() -> argparse.Namespace:
     doctor_parser.add_argument("--scripts-dir", default="scripts")
     doctor_parser.add_argument("--config-dir", default="config")
 
+    warmup_parser = subparsers.add_parser(
+        "db-key-warmup",
+        help="auto-click WeChat session list to warm up in-memory data for db key scan",
+    )
+    warmup_parser.add_argument("--scripts-dir", default="scripts")
+    warmup_parser.add_argument("--steps", type=int, default=60)
+    warmup_parser.add_argument("--dwell-seconds", type=float, default=0.25)
+    warmup_parser.add_argument("--start-delay-seconds", type=float, default=0.6)
+
     snapshot_parser = subparsers.add_parser(
         "snapshot-debug", help="print current captured lines for debugging"
     )
@@ -70,11 +79,16 @@ def parse_args() -> argparse.Namespace:
     db_prepare_parser = subparsers.add_parser(
         "db-prepare", help="try prepare db channel (key scan + decrypt)"
     )
+    db_prepare_parser.add_argument("--scripts-dir", default="scripts")
     db_prepare_parser.add_argument("--decrypt-repo-dir", default="wechat-db-decrypt-macos")
     db_prepare_parser.add_argument("--decrypted-dir", default="")
     db_prepare_parser.add_argument("--keys-file", default="")
     db_prepare_parser.add_argument("--skip-key-scan", action="store_true")
     db_prepare_parser.add_argument("--skip-decrypt", action="store_true")
+    db_prepare_parser.add_argument("--skip-session-warmup", action="store_true")
+    db_prepare_parser.add_argument("--warmup-steps", type=int, default=60)
+    db_prepare_parser.add_argument("--warmup-dwell-seconds", type=float, default=0.25)
+    db_prepare_parser.add_argument("--warmup-start-delay-seconds", type=float, default=0.6)
     db_prepare_parser.add_argument("--scan-timeout", type=int, default=300)
     db_prepare_parser.add_argument("--decrypt-timeout", type=int, default=300)
 
@@ -302,6 +316,7 @@ def run_doctor(args: argparse.Namespace) -> int:
             "open_target_group.scpt": (scripts_dir / "open_target_group.scpt").exists(),
             "notify_hit.scpt": (scripts_dir / "notify_hit.scpt").exists(),
             "set_alarm_now.scpt": (scripts_dir / "set_alarm_now.scpt").exists(),
+            "warmup_wechat_sessions.scpt": (scripts_dir / "warmup_wechat_sessions.scpt").exists(),
             "get_main_wechat_window_bounds.scpt": (
                 scripts_dir / "get_main_wechat_window_bounds.scpt"
             ).exists(),
@@ -359,6 +374,46 @@ def run_snapshot_debug(args: argparse.Namespace) -> int:
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
+
+
+def run_db_key_warmup(args: argparse.Namespace) -> int:
+    scripts_dir = Path(args.scripts_dir)
+    warmup_script = scripts_dir / "warmup_wechat_sessions.scpt"
+    if not warmup_script.exists():
+        payload = {
+            "ok": False,
+            "error": f"warmup script not found: {warmup_script}",
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 1
+
+    steps = max(int(args.steps), 1)
+    dwell_seconds = max(float(args.dwell_seconds), 0.05)
+    start_delay_seconds = max(float(args.start_delay_seconds), 0.0)
+    timeout_seconds = max(int(steps * (dwell_seconds * 2.2 + 0.1) + start_delay_seconds + 8), 20)
+
+    result = _run_command_with_text(
+        [
+            "osascript",
+            str(warmup_script),
+            str(steps),
+            f"{dwell_seconds:.2f}",
+            f"{start_delay_seconds:.2f}",
+        ],
+        timeout_seconds=timeout_seconds,
+    )
+    payload = {
+        "ok": bool(result.get("ok")),
+        "steps": steps,
+        "dwell_seconds": dwell_seconds,
+        "start_delay_seconds": start_delay_seconds,
+        "returncode": result.get("returncode", -1),
+        "stdout_tail": result.get("stdout_tail", ""),
+        "stderr_tail": result.get("stderr_tail", ""),
+        "error": result.get("error", ""),
+    }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0 if bool(result.get("ok")) else 1
 
 
 def run_db_debug(args: argparse.Namespace) -> int:
@@ -424,6 +479,33 @@ def run_db_prepare(args: argparse.Namespace) -> int:
 
     keys_exists = db_paths.keys_file.exists()
     if not bool(args.skip_key_scan) and not keys_exists:
+        if not bool(args.skip_session_warmup):
+            warmup_script = Path(args.scripts_dir) / "warmup_wechat_sessions.scpt"
+            if warmup_script.exists():
+                warmup_step = _run_command_with_text(
+                    [
+                        "osascript",
+                        str(warmup_script),
+                        str(max(int(args.warmup_steps), 1)),
+                        f"{max(float(args.warmup_dwell_seconds), 0.05):.2f}",
+                        f"{max(float(args.warmup_start_delay_seconds), 0.0):.2f}",
+                    ],
+                    timeout_seconds=max(int(args.scan_timeout), 10),
+                )
+                warmup_step["step"] = "session_warmup"
+                report["steps"].append(warmup_step)
+            else:
+                report["steps"].append(
+                    {
+                        "step": "session_warmup",
+                        "ok": False,
+                        "returncode": -1,
+                        "stdout_tail": "",
+                        "stderr_tail": "",
+                        "error": f"script_not_found:{warmup_script}",
+                    }
+                )
+
         lldb_python_path = _get_lldb_python_path()
         env = os.environ.copy()
         if lldb_python_path:
@@ -481,6 +563,8 @@ def main() -> int:
         return run_agent(args)
     if args.command == "doctor":
         return run_doctor(args)
+    if args.command == "db-key-warmup":
+        return run_db_key_warmup(args)
     if args.command == "snapshot-debug":
         return run_snapshot_debug(args)
     if args.command == "db-debug":

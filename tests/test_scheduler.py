@@ -13,6 +13,9 @@ def _rules(**kwargs) -> RulesConfig:
     config = RulesConfig(
         target_group="目标群",
         keywords=["签到"],
+        schedule_interval_enabled=False,
+        schedule_interval_windows=[],
+        schedule_point_enabled=False,
     )
     for key, value in kwargs.items():
         setattr(config, key, value)

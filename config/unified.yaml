@@ -1,0 +1,149 @@
+# 统一参数文件
+# 含义: 项目所有运行参数统一放在一个 YAML 里，按 rules/location 分段
+# 范例: rules.target_group / location.mode
+
+rules:
+  # 含义: 目标群聊名称，需与微信会话标题一致
+  # 范例: "新时代中国特色社会主义理论与实践"
+  target_group: "新时代中国特色社会主义理论与实践"
+
+  # 含义: 关键词列表，命中任一关键词即视为候选签到消息
+  # 范例: ["签到", "打卡", "开始签到"]
+  keywords:
+    - "群签到助手"
+    - "签到"
+    - "打卡"
+    - "立即签到"
+    - "开始签到"
+
+  # 含义: 正则规则列表，补充关键词匹配
+  # 范例: ["签到.*开始", "请.*打卡"]
+  regex_patterns:
+    - "签到.*开始"
+
+  # 含义: 只检查“近 k 分钟”的消息
+  # 范例: 3
+  sign_check_window_minutes: 3
+
+  # 含义: 去重窗口（秒），同摘要在窗口内不重复提醒
+  # 范例: 180
+  dedupe_window_seconds: 180
+
+  # 含义: 当调度模式全部关闭时的轮询间隔（秒）
+  # 范例: 3
+  poll_interval_seconds: 3
+
+  # 含义: 完整 pipeline 的调度策略
+  # 范例: interval_mode 开启、point_mode 关闭
+  pipeline_schedule:
+    interval_mode:
+      # 含义: 是否开启区间轮询模式
+      # 范例: true
+      enabled: true
+      # 含义: 区间内每隔 k 分钟触发一次完整 pipeline
+      # 范例: 3
+      k_minutes: 3
+      # 含义: 轮询区间列表，格式 HH:MM-HH:MM
+      # 范例: ["08:00-22:00", "14:00-18:00"]
+      windows:
+        - "08:00-22:00"
+    point_mode:
+      # 含义: 是否开启定点模式
+      # 范例: false
+      enabled: false
+      # 含义: 对每个定点在 -k/0/+k 分钟各触发一次
+      # 范例: 3
+      k_minutes: 3
+      # 含义: 定点时间列表，格式 HH:MM
+      # 范例: ["08:30", "13:30"]
+      times: []
+
+  # 含义: 每轮最多取最近多少条消息进入规则匹配
+  # 范例: 5
+  recent_message_limit: 5
+
+  # 含义: 通知等级（1~3）
+  # 范例: 2
+  notification_level: 2
+
+  # 含义: 提醒动作模式 alarm/reminder/both/clock
+  # 范例: "both"
+  alarm_mode: "both"
+
+  # 含义: 当 alarm_mode=clock 时调用的快捷指令名称
+  # 范例: "微信签到-时钟闹钟"
+  clock_shortcut_name: "微信签到-时钟闹钟"
+
+  # 含义: 命中后是否自动打开目标群
+  # 范例: false
+  auto_open_target_group: false
+
+  # 含义: 当前会话不是目标群时是否自动切群
+  # 范例: false
+  switch_group_if_mismatch: false
+
+  # 含义: AX 抓不到文本时是否启用 OCR 回退
+  # 范例: true
+  ocr_fallback_enabled: true
+
+  # 含义: 是否启用后台窗口截图抓取（尽量减少前台切换）
+  # 范例: true
+  background_capture_enabled: true
+
+  # 含义: 是否启用本地数据库抓取通道
+  # 范例: true
+  db_capture_enabled: true
+
+  # 含义: DB 与 UI 并列时是否优先 DB
+  # 范例: true
+  db_capture_preferred: true
+
+  # 含义: DB 未就绪时是否自动尝试解密
+  # 范例: true
+  db_auto_decrypt: true
+
+  # 含义: wechat-db-decrypt-macos 仓库目录
+  # 范例: "wechat-db-decrypt-macos"
+  db_decrypt_repo_dir: "wechat-db-decrypt-macos"
+
+  # 含义: 解密输出目录（留空则使用 repo/decrypted）
+  # 范例: "" 或 "decrypted"
+  db_decrypted_dir: ""
+
+  # 含义: key 文件路径（留空则使用 repo/wechat_keys.json）
+  # 范例: "" 或 "wechat_keys.json"
+  db_keys_file: ""
+
+  # 含义: B 模式功能开关（当前主要为骨架）
+  # 范例: 全部 false
+  feature_flags:
+    # 含义: 是否启用 B 模式总开关
+    # 范例: false
+    b_mode_enabled: false
+    # 含义: 是否启用 watcher 骨架
+    # 范例: false
+    watcher_enabled: false
+    # 含义: 是否启用 click 流程骨架
+    # 范例: false
+    click_flow_enabled: false
+    # 含义: 是否启用 prefill 骨架
+    # 范例: false
+    prefill_enabled: false
+
+location:
+  # 含义: 定位模式 off/mock/command_bridge
+  # 范例: "off"
+  mode: "off"
+  mock:
+    # 含义: mock 模式纬度
+    # 范例: 31.230416
+    lat: 31.230416
+    # 含义: mock 模式经度
+    # 范例: 121.473701
+    lng: 121.473701
+    # 含义: mock 定位精度（米）
+    # 范例: 50
+    accuracy_m: 50
+    # 含义: mock 抖动半径（米）
+    # 范例: 0
+    jitter_m: 0
