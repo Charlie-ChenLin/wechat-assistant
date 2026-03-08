@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from typing import Any
 
 import yaml
@@ -15,6 +16,12 @@ class RulesConfig:
     sign_check_window_minutes: int = 3
     dedupe_window_seconds: int = 180
     poll_interval_seconds: int = 3
+    schedule_interval_enabled: bool = False
+    schedule_interval_k_minutes: int = 3
+    schedule_interval_windows: list[str] = field(default_factory=list)
+    schedule_point_enabled: bool = False
+    schedule_point_k_minutes: int = 3
+    schedule_point_times: list[str] = field(default_factory=list)
     recent_message_limit: int = 5
     notification_level: int = 2
     alarm_mode: str = "both"
@@ -49,6 +56,29 @@ class PathsConfig:
     log_file_path: Path
 
 
+_HHMM_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def _parse_hhmm(value: str) -> tuple[int, int]:
+    text = value.strip()
+    matched = _HHMM_PATTERN.fullmatch(text)
+    if not matched:
+        raise ValueError(f"invalid HH:MM time: {value}")
+    return int(matched.group(1)), int(matched.group(2))
+
+
+def _validate_interval_window(value: str) -> None:
+    text = value.strip()
+    parts = [item.strip() for item in text.split("-", 1)]
+    if len(parts) != 2 or not parts[0] or not parts[1]:
+        raise ValueError(f"invalid interval window format, expected HH:MM-HH:MM: {value}")
+
+    start_hour, start_minute = _parse_hhmm(parts[0])
+    end_hour, end_minute = _parse_hhmm(parts[1])
+    if start_hour == end_hour and start_minute == end_minute:
+        raise ValueError(f"interval window start and end cannot be equal: {value}")
+
+
 def _read_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as file:
         data = yaml.safe_load(file) or {}
@@ -71,6 +101,25 @@ def load_rules_config(path: Path) -> RulesConfig:
         str(item).strip() for item in raw.get("regex_patterns", []) if str(item).strip()
     ]
 
+    schedule_raw = raw.get("pipeline_schedule", {})
+    if not isinstance(schedule_raw, dict):
+        raise ValueError("pipeline_schedule must be a mapping")
+
+    interval_raw = schedule_raw.get("interval_mode", {})
+    if not isinstance(interval_raw, dict):
+        raise ValueError("pipeline_schedule.interval_mode must be a mapping")
+
+    point_raw = schedule_raw.get("point_mode", {})
+    if not isinstance(point_raw, dict):
+        raise ValueError("pipeline_schedule.point_mode must be a mapping")
+
+    schedule_interval_windows = [
+        str(item).strip() for item in interval_raw.get("windows", []) if str(item).strip()
+    ]
+    schedule_point_times = [
+        str(item).strip() for item in point_raw.get("times", []) if str(item).strip()
+    ]
+
     feature_flags_raw = raw.get("feature_flags", {})
     if not isinstance(feature_flags_raw, dict):
         raise ValueError("feature_flags must be a mapping")
@@ -82,6 +131,12 @@ def load_rules_config(path: Path) -> RulesConfig:
         sign_check_window_minutes=int(raw.get("sign_check_window_minutes", 3)),
         dedupe_window_seconds=int(raw.get("dedupe_window_seconds", 180)),
         poll_interval_seconds=int(raw.get("poll_interval_seconds", 3)),
+        schedule_interval_enabled=bool(interval_raw.get("enabled", False)),
+        schedule_interval_k_minutes=int(interval_raw.get("k_minutes", 3)),
+        schedule_interval_windows=schedule_interval_windows,
+        schedule_point_enabled=bool(point_raw.get("enabled", False)),
+        schedule_point_k_minutes=int(point_raw.get("k_minutes", 3)),
+        schedule_point_times=schedule_point_times,
         recent_message_limit=int(raw.get("recent_message_limit", 5)),
         notification_level=int(raw.get("notification_level", 2)),
         alarm_mode=str(raw.get("alarm_mode", "both")).strip().lower(),
@@ -105,6 +160,10 @@ def load_rules_config(path: Path) -> RulesConfig:
         raise ValueError("sign_check_window_minutes must be >= 1")
     if config.poll_interval_seconds < 1:
         raise ValueError("poll_interval_seconds must be >= 1")
+    if config.schedule_interval_k_minutes < 1:
+        raise ValueError("pipeline_schedule.interval_mode.k_minutes must be >= 1")
+    if config.schedule_point_k_minutes < 1:
+        raise ValueError("pipeline_schedule.point_mode.k_minutes must be >= 1")
     if config.recent_message_limit < 1:
         raise ValueError("recent_message_limit must be >= 1")
     if config.notification_level not in (1, 2, 3):
@@ -113,6 +172,14 @@ def load_rules_config(path: Path) -> RulesConfig:
         raise ValueError("alarm_mode must be one of: alarm, reminder, both, clock")
     if not config.clock_shortcut_name:
         raise ValueError("clock_shortcut_name must be non-empty")
+    for window in config.schedule_interval_windows:
+        _validate_interval_window(window)
+    for point in config.schedule_point_times:
+        _parse_hhmm(point)
+    if config.schedule_interval_enabled and not config.schedule_interval_windows:
+        raise ValueError("pipeline_schedule.interval_mode.windows must be non-empty when enabled")
+    if config.schedule_point_enabled and not config.schedule_point_times:
+        raise ValueError("pipeline_schedule.point_mode.times must be non-empty when enabled")
 
     return config
 

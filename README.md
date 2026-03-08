@@ -31,6 +31,9 @@ pip install -e ".[dev]"
 - `switch_group_if_mismatch: false`（当前配置）表示当前会话不匹配时不切群，避免前台干扰。
 - `background_capture_enabled: true`（当前配置）优先走窗口级后台截图（不强制前台）。
 - `sign_check_window_minutes: 3` 表示仅检查“近 k 分钟”内的签到消息（k 可配置）。
+- `pipeline_schedule.interval_mode`：可配置一个或多个 `HH:MM-HH:MM` 时间区间，在区间内每隔 `k_minutes` 运行一次完整 pipeline。
+- `pipeline_schedule.point_mode`：可配置一个或多个 `HH:MM` 定点，在 `-k/0/+k` 分钟各运行一次完整 pipeline（共三次）。
+- 若任一 `pipeline_schedule` 模式启用，常驻 `run` 会按调度触发；若都关闭，继续按 `poll_interval_seconds` 高频轮询。
 - `alarm_mode` 可选 `alarm` / `reminder` / `both`（默认）/ `clock`。
 - `clock_shortcut_name` 指定 macOS 快捷指令名（仅 `alarm_mode: clock` 时使用）。
 - `db_capture_enabled: true` 开启本地数据库抓取通道（与 OCR 并列）。
@@ -104,6 +107,24 @@ switch_group_if_mismatch: false
 background_capture_enabled: true
 db_capture_enabled: true
 db_capture_preferred: true
+```
+
+按时间调度运行（示例）：
+
+```yaml
+pipeline_schedule:
+  interval_mode:
+    enabled: true
+    k_minutes: 1
+    windows:
+      - "08:00-12:00"
+      - "14:00-18:00"
+  point_mode:
+    enabled: true
+    k_minutes: 1
+    times:
+      - "08:30"
+      - "13:30"
 ```
 
 常驻运行：

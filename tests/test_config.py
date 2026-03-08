@@ -16,6 +16,18 @@ def test_load_rules_success(tmp_path: Path) -> None:
         sign_check_window_minutes: 5
         dedupe_window_seconds: 60
         poll_interval_seconds: 2
+        pipeline_schedule:
+          interval_mode:
+            enabled: true
+            k_minutes: 1
+            windows:
+              - "08:00-10:00"
+          point_mode:
+            enabled: true
+            k_minutes: 1
+            times:
+              - "08:30"
+              - "21:15"
         recent_message_limit: 5
         notification_level: 2
         alarm_mode: reminder
@@ -37,6 +49,12 @@ def test_load_rules_success(tmp_path: Path) -> None:
     assert rules.keywords == ["签到"]
     assert rules.sign_check_window_minutes == 5
     assert rules.dedupe_window_seconds == 60
+    assert rules.schedule_interval_enabled is True
+    assert rules.schedule_interval_k_minutes == 1
+    assert rules.schedule_interval_windows == ["08:00-10:00"]
+    assert rules.schedule_point_enabled is True
+    assert rules.schedule_point_k_minutes == 1
+    assert rules.schedule_point_times == ["08:30", "21:15"]
     assert rules.alarm_mode == "reminder"
     assert rules.clock_shortcut_name == "我的时钟闹钟"
     assert rules.db_capture_enabled is True
@@ -97,3 +115,42 @@ def test_load_rules_accepts_clock_mode(tmp_path: Path) -> None:
     rules = load_rules_config(rules_file)
     assert rules.alarm_mode == "clock"
     assert rules.clock_shortcut_name == "微信签到-时钟闹钟"
+
+
+def test_load_rules_rejects_invalid_schedule_interval(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text(
+        """
+        target_group: "测试群"
+        keywords: ["签到"]
+        pipeline_schedule:
+          interval_mode:
+            enabled: true
+            k_minutes: 1
+            windows:
+              - "invalid-window"
+        """,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="HH:MM"):
+        load_rules_config(rules_file)
+
+
+def test_load_rules_rejects_enabled_point_mode_without_times(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text(
+        """
+        target_group: "测试群"
+        keywords: ["签到"]
+        pipeline_schedule:
+          point_mode:
+            enabled: true
+            k_minutes: 1
+            times: []
+        """,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="point_mode\\.times"):
+        load_rules_config(rules_file)

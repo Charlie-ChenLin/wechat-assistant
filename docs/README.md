@@ -68,6 +68,19 @@
 - 名称统一为：`[微信群名]-签到`。
 - `clock` 模式下，若快捷指令执行失败，会自动降级为本地即时响铃。
 
+## 5.6 Pipeline 调度模式
+
+- `pipeline_schedule.interval_mode`
+  - `enabled: true` 时启用区间轮询模式。
+  - `windows` 支持多个时间区间，格式 `HH:MM-HH:MM`。
+  - 在每个区间内每隔 `k_minutes` 触发一次完整 pipeline。
+- `pipeline_schedule.point_mode`
+  - `enabled: true` 时启用定点查询模式。
+  - `times` 支持多个定点，格式 `HH:MM`。
+  - 对每个定点在 `-k/0/+k` 分钟各触发一次（总计三次）。
+- 两个模式可同时开启；若在同一分钟同时命中多个调度，agent 只跑一次 `run_once`，并记录多个触发原因。
+- 若两个模式都关闭，则回退到 `poll_interval_seconds` 按秒轮询。
+
 ## 6. 抓取调试
 
 可用以下命令打印当前抓到的文本（用于排查关键词未命中）：

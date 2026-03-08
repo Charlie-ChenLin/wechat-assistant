@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
+from datetime import datetime
 
 from .b_mode import BModeFeatureFlags, HammerspoonBridge
 from .config import RulesConfig
@@ -10,6 +11,7 @@ from .database import StateStore
 from .location.base import LocationProvider
 from .models import HitEvent
 from .rules import RuleEngine
+from .scheduler import PipelineScheduler
 from .backends.base import AutomationBackend
 
 
@@ -33,6 +35,7 @@ class CheckinAgent:
         self._state = state_store
         self._location_provider = location_provider
         self._rule_engine = RuleEngine(rules_config)
+        self._scheduler = PipelineScheduler(rules_config)
         self._logger = logger or logging.getLogger("wechat_checkin_assistant.agent")
 
         flags = BModeFeatureFlags.from_mapping(rules_config.feature_flags)
@@ -40,6 +43,28 @@ class CheckinAgent:
         self._b_mode.start()
 
     def run_forever(self) -> None:
+        if self._scheduler.enabled:
+            self._logger.info(
+                "agent started in schedule mode: interval_enabled=%s point_enabled=%s",
+                self._scheduler.interval_enabled,
+                self._scheduler.point_enabled,
+            )
+            while True:
+                cycle_started = time.monotonic()
+                now = datetime.now().astimezone()
+                reasons = self._scheduler.consume_due_reasons(now=now)
+                if reasons:
+                    self._logger.info("scheduled trigger fired: %s", ",".join(reasons))
+                    try:
+                        self.run_once()
+                    except Exception:  # noqa: BLE001
+                        self._logger.exception("agent cycle failed")
+
+                elapsed = time.monotonic() - cycle_started
+                sleep_seconds = max(1.0 - elapsed, 0.1)
+                time.sleep(sleep_seconds)
+            return
+
         self._logger.info("agent started, polling every %ss", self._rules.poll_interval_seconds)
         while True:
             cycle_started = time.monotonic()

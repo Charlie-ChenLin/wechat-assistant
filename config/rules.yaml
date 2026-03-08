@@ -13,6 +13,17 @@ regex_patterns:
 sign_check_window_minutes: 3
 dedupe_window_seconds: 180
 poll_interval_seconds: 3
+
+pipeline_schedule:
+  interval_mode:
+    enabled: false
+    k_minutes: 1
+    windows: []
+  point_mode:
+    enabled: false
+    k_minutes: 1
+    times: []
+
 recent_message_limit: 5
 notification_level: 2
 alarm_mode: "both"
