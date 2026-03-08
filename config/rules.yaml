@@ -10,6 +10,7 @@ keywords:
 regex_patterns:
   - "签到.*开始"
 
+sign_check_window_minutes: 3
 dedupe_window_seconds: 180
 poll_interval_seconds: 3
 recent_message_limit: 5

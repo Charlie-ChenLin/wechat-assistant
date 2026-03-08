@@ -8,11 +8,12 @@ from wechat_checkin_assistant.rules import RuleEngine
 
 
 def _msg(group: str, text: str, seq: int) -> MessageSnapshot:
+    base = datetime.now(timezone.utc)
     return MessageSnapshot(
         group_name=group,
         message_text=text,
         message_id_hint=f"id-{seq}",
-        seen_at=datetime(2026, 3, 8, tzinfo=timezone.utc) + timedelta(seconds=seq),
+        seen_at=base + timedelta(seconds=seq),
     )
 
 
@@ -48,3 +49,22 @@ def test_find_hit_by_regex() -> None:
 
     assert match is not None
     assert match.matched_by.startswith("regex:")
+
+
+def test_find_hit_ignores_message_outside_recent_window() -> None:
+    config = RulesConfig(
+        target_group="目标群",
+        keywords=["签到"],
+        regex_patterns=[],
+        sign_check_window_minutes=3,
+    )
+    engine = RuleEngine(config)
+    old_message = MessageSnapshot(
+        group_name="目标群",
+        message_text="请签到",
+        message_id_hint="id-old",
+        seen_at=datetime.now(timezone.utc) - timedelta(minutes=10),
+    )
+
+    match = engine.find_hit([old_message])
+    assert match is None

@@ -12,6 +12,7 @@ class RulesConfig:
     target_group: str
     keywords: list[str]
     regex_patterns: list[str] = field(default_factory=list)
+    sign_check_window_minutes: int = 3
     dedupe_window_seconds: int = 180
     poll_interval_seconds: int = 3
     recent_message_limit: int = 5
@@ -76,6 +77,7 @@ def load_rules_config(path: Path) -> RulesConfig:
         target_group=target_group,
         keywords=keywords,
         regex_patterns=regex_patterns,
+        sign_check_window_minutes=int(raw.get("sign_check_window_minutes", 3)),
         dedupe_window_seconds=int(raw.get("dedupe_window_seconds", 180)),
         poll_interval_seconds=int(raw.get("poll_interval_seconds", 3)),
         recent_message_limit=int(raw.get("recent_message_limit", 5)),
@@ -95,6 +97,8 @@ def load_rules_config(path: Path) -> RulesConfig:
 
     if config.dedupe_window_seconds < 1:
         raise ValueError("dedupe_window_seconds must be >= 1")
+    if config.sign_check_window_minutes < 1:
+        raise ValueError("sign_check_window_minutes must be >= 1")
     if config.poll_interval_seconds < 1:
         raise ValueError("poll_interval_seconds must be >= 1")
     if config.recent_message_limit < 1:

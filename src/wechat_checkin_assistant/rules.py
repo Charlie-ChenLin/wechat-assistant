@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 
 from .config import RulesConfig
 from .models import HitEvent, MessageSnapshot, utc_now
@@ -30,14 +31,19 @@ class RuleEngine:
         self._config = config
         self._keywords = [keyword.casefold() for keyword in config.keywords]
         self._regex_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in config.regex_patterns]
+        self._window_seconds = int(config.sign_check_window_minutes) * 60
 
     def find_hit(self, messages: list[MessageSnapshot]) -> RuleMatch | None:
         if not messages:
             return None
 
+        now = utc_now()
+        lower_bound = now - timedelta(seconds=self._window_seconds)
         ordered = sorted(messages, key=lambda msg: msg.seen_at, reverse=True)
         for message in ordered:
             if message.group_name != self._config.target_group:
+                continue
+            if message.seen_at < lower_bound:
                 continue
 
             text = message.message_text.strip()

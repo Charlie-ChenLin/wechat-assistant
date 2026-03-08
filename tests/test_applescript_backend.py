@@ -17,10 +17,11 @@ def _build_backend(tmp_path: Path) -> AppleScriptBackend:
     snapshot = tmp_path / "snapshot.scpt"
     open_group = tmp_path / "open.scpt"
     notify = tmp_path / "notify.scpt"
+    alarm = tmp_path / "alarm.scpt"
     bounds = tmp_path / "bounds.scpt"
     ocr = tmp_path / "ocr.swift"
 
-    for path in [snapshot, open_group, notify, bounds, ocr]:
+    for path in [snapshot, open_group, notify, alarm, bounds, ocr]:
         path.write_text("", encoding="utf-8")
 
     return AppleScriptBackend(
@@ -28,6 +29,7 @@ def _build_backend(tmp_path: Path) -> AppleScriptBackend:
             snapshot_script=snapshot,
             open_group_script=open_group,
             notify_script=notify,
+            alarm_script=alarm,
             main_window_bounds_script=bounds,
             ocr_script=ocr,
         )
@@ -65,6 +67,24 @@ def test_snapshot_falls_back_to_ocr_when_ax_is_noise(tmp_path: Path, monkeypatch
     assert len(snapshots) == 2
     assert snapshots[0].message_text == "请立即签到"
     assert snapshots[0].message_id_hint.startswith("ocr-")
+
+
+def test_trigger_alarm_uses_alarm_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    backend = _build_backend(tmp_path)
+
+    called = {}
+
+    def fake_run_script(script_path: Path, args: list[str]) -> str:
+        called["name"] = script_path.name
+        called["args"] = args
+        return "ok"
+
+    monkeypatch.setattr(backend, "_run_script", fake_run_script)
+    ok = backend.trigger_alarm_now("目标群-签到", "请立即签到")
+
+    assert ok is True
+    assert called["name"] == "alarm.scpt"
+    assert called["args"][0] == "目标群-签到"
 
 
 def test_snapshot_keeps_ax_when_ax_has_real_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

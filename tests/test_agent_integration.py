@@ -15,6 +15,7 @@ class FakeBackend(AutomationBackend):
         self._snapshots = snapshots
         self.notify_calls = 0
         self.open_calls = 0
+        self.alarm_calls = 0
 
     def snapshot_messages(self, target_group: str, limit: int) -> list[MessageSnapshot]:
         return self._snapshots[:limit]
@@ -27,6 +28,10 @@ class FakeBackend(AutomationBackend):
         self.notify_calls += 1
         return True
 
+    def trigger_alarm_now(self, alarm_name: str, alarm_body: str = "") -> bool:
+        self.alarm_calls += 1
+        return True
+
 
 def test_agent_dedupes_repeated_message(tmp_path) -> None:
     snapshots = [
@@ -34,7 +39,7 @@ def test_agent_dedupes_repeated_message(tmp_path) -> None:
             group_name="目标群",
             message_text="请大家立即签到",
             message_id_hint="m-1",
-            seen_at=datetime(2026, 3, 8, 0, 0, tzinfo=timezone.utc),
+            seen_at=datetime.now(timezone.utc),
         )
     ]
 
@@ -62,6 +67,7 @@ def test_agent_dedupes_repeated_message(tmp_path) -> None:
     assert second.hit_event is not None
     assert second.deduped
     assert backend.notify_calls == 1
+    assert backend.alarm_calls == 1
     assert backend.open_calls == 1
 
     store.close()

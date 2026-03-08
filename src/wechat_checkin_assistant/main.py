@@ -86,6 +86,7 @@ def _build_script_paths(scripts_dir: Path) -> AppleScriptPaths:
         snapshot_script=scripts_dir / "snapshot_wechat.scpt",
         open_group_script=scripts_dir / "open_target_group.scpt",
         notify_script=scripts_dir / "notify_hit.scpt",
+        alarm_script=scripts_dir / "set_alarm_now.scpt",
         main_window_bounds_script=scripts_dir / "get_main_wechat_window_bounds.scpt",
         ocr_script=scripts_dir / "ocr_text.swift",
         window_id_script=scripts_dir / "get_wechat_window_id.swift",
@@ -300,6 +301,7 @@ def run_doctor(args: argparse.Namespace) -> int:
             "snapshot_wechat.scpt": (scripts_dir / "snapshot_wechat.scpt").exists(),
             "open_target_group.scpt": (scripts_dir / "open_target_group.scpt").exists(),
             "notify_hit.scpt": (scripts_dir / "notify_hit.scpt").exists(),
+            "set_alarm_now.scpt": (scripts_dir / "set_alarm_now.scpt").exists(),
             "get_main_wechat_window_bounds.scpt": (
                 scripts_dir / "get_main_wechat_window_bounds.scpt"
             ).exists(),

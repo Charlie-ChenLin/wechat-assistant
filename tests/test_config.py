@@ -13,6 +13,7 @@ def test_load_rules_success(tmp_path: Path) -> None:
         """
         target_group: "测试群"
         keywords: ["签到"]
+        sign_check_window_minutes: 5
         dedupe_window_seconds: 60
         poll_interval_seconds: 2
         recent_message_limit: 5
@@ -32,6 +33,7 @@ def test_load_rules_success(tmp_path: Path) -> None:
 
     assert rules.target_group == "测试群"
     assert rules.keywords == ["签到"]
+    assert rules.sign_check_window_minutes == 5
     assert rules.dedupe_window_seconds == 60
     assert rules.db_capture_enabled is True
     assert rules.db_capture_preferred is False

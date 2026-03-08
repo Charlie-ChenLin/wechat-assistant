@@ -17,3 +17,6 @@ class AutomationBackend(ABC):
     @abstractmethod
     def notify_hit(self, title: str, subtitle: str, body: str, level: int) -> bool:
         raise NotImplementedError
+
+    def trigger_alarm_now(self, alarm_name: str, alarm_body: str = "") -> bool:
+        return False
