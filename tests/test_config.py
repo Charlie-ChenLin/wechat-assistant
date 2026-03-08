@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from wechat_checkin_assistant.config import load_location_config, load_rules_config
+
+
+def test_load_rules_success(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text(
+        """
+        target_group: "测试群"
+        keywords: ["签到"]
+        dedupe_window_seconds: 60
+        poll_interval_seconds: 2
+        recent_message_limit: 5
+        notification_level: 2
+        auto_open_target_group: true
+        db_capture_enabled: true
+        db_capture_preferred: false
+        db_auto_decrypt: true
+        db_decrypt_repo_dir: "./wechat-db-decrypt-macos"
+        db_decrypted_dir: "./cache/decrypted"
+        db_keys_file: "./wechat_keys.json"
+        """,
+        encoding="utf-8",
+    )
+
+    rules = load_rules_config(rules_file)
+
+    assert rules.target_group == "测试群"
+    assert rules.keywords == ["签到"]
+    assert rules.dedupe_window_seconds == 60
+    assert rules.db_capture_enabled is True
+    assert rules.db_capture_preferred is False
+    assert rules.db_auto_decrypt is True
+    assert rules.db_decrypt_repo_dir == "./wechat-db-decrypt-macos"
+    assert rules.db_decrypted_dir == "./cache/decrypted"
+    assert rules.db_keys_file == "./wechat_keys.json"
+
+
+def test_load_rules_missing_group(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text("keywords: ['签到']\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="target_group"):
+        load_rules_config(rules_file)
+
+
+def test_load_location_default_when_missing(tmp_path: Path) -> None:
+    config = load_location_config(tmp_path / "location.yaml")
+    assert config.mode == "off"
+
+
+def test_load_location_yaml_off_literal(tmp_path: Path) -> None:
+    location_file = tmp_path / "location.yaml"
+    location_file.write_text("mode: off\n", encoding="utf-8")
+
+    config = load_location_config(location_file)
+    assert config.mode == "off"
