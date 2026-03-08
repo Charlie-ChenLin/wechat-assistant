@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.example.wechat-checkin</string>
+
+    <key>ProgramArguments</key>
+    <array>
+      <string>/opt/anaconda3/envs/wechat-checkin/bin/wechat-checkin-agent</string>
+      <string>run</string>
+      <string>--config-dir</string>
+      <string>/Users/lchen/Projects/wechat-checkin-assistant/config</string>
+      <string>--scripts-dir</string>
+      <string>/Users/lchen/Projects/wechat-checkin-assistant/scripts</string>
+      <string>--state-db</string>
+      <string>/Users/lchen/Projects/wechat-checkin-assistant/data/state.sqlite</string>
+      <string>--log-file</string>
+      <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/agent.log</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/stdout.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/stderr.log</string>
+  </dict>
+</plist>

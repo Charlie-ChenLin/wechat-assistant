@@ -1,0 +1,7 @@
+mode: "off"
+
+mock:
+  lat: 31.230416
+  lng: 121.473701
+  accuracy_m: 50
+  jitter_m: 0

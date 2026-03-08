@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+.env
+.DS_Store
+logs/*.log
+logs/*.jsonl
+data/*.sqlite
+data/*.db
+build/
+dist/
+*.egg-info/
+src/wechat_checkin_assistant.egg-info/
+exported/
+wechat-db-decrypt-macos/
