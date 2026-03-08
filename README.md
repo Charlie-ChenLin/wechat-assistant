@@ -31,12 +31,23 @@ pip install -e ".[dev]"
 - `switch_group_if_mismatch: false`（当前配置）表示当前会话不匹配时不切群，避免前台干扰。
 - `background_capture_enabled: true`（当前配置）优先走窗口级后台截图（不强制前台）。
 - `sign_check_window_minutes: 3` 表示仅检查“近 k 分钟”内的签到消息（k 可配置）。
+- `alarm_mode` 可选 `alarm` / `reminder` / `both`（默认）/ `clock`。
+- `clock_shortcut_name` 指定 macOS 快捷指令名（仅 `alarm_mode: clock` 时使用）。
 - `db_capture_enabled: true` 开启本地数据库抓取通道（与 OCR 并列）。
 - `db_capture_preferred: true` 时优先 DB，失败后回退 UI；设为 `false` 时优先 UI，失败后回退 DB。
 - `db_auto_decrypt: true` 可尝试自动调用 `wechat-db-decrypt-macos/decrypt_db.py` 解密（需要先有 `wechat_keys.json`）。
 - DB 模式依赖 `wechat-db-decrypt-macos` 的解密结果；如果未解密会返回空列表并给出诊断信息。
 - 若你要自动抽取 key，参考该仓库要求：`sqlcipher`、`lldb`、以及其文档中的系统限制（例如 SIP 状态）。
-- 当检测到命中时，会触发系统通知并创建“立即提醒”闹钟，命名为 `[微信群名]-签到`。
+- 当检测到命中时，会触发系统通知，并按 `alarm_mode` 执行：
+  - `alarm`：立刻响铃（系统通知 + 声音）。
+  - `reminder`：仅创建提醒事项。
+  - `both`：同时响铃并创建提醒事项。
+  - `clock`：调用 macOS 快捷指令（`clock_shortcut_name`）在“时钟”App里执行闹钟逻辑。
+  - 统一名称：`[微信群名]-签到`。
+
+`clock` 模式说明：
+- 建议在“快捷指令”里创建一个同名 shortcut（例如 `微信签到-时钟闹钟`），内部使用 Clock 动作（如创建闹钟或启动 1 秒计时器）。
+- 若 shortcut 调用失败，助手会自动降级为本地即时响铃，避免漏提醒。
 
 ## 本地运行
 

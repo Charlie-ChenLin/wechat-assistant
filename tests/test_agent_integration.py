@@ -16,6 +16,8 @@ class FakeBackend(AutomationBackend):
         self.notify_calls = 0
         self.open_calls = 0
         self.alarm_calls = 0
+        self.alarm_modes: list[str] = []
+        self.clock_shortcut_names: list[str] = []
 
     def snapshot_messages(self, target_group: str, limit: int) -> list[MessageSnapshot]:
         return self._snapshots[:limit]
@@ -28,8 +30,16 @@ class FakeBackend(AutomationBackend):
         self.notify_calls += 1
         return True
 
-    def trigger_alarm_now(self, alarm_name: str, alarm_body: str = "") -> bool:
+    def trigger_alarm_now(
+        self,
+        alarm_name: str,
+        alarm_body: str = "",
+        mode: str = "both",
+        clock_shortcut_name: str = "微信签到-时钟闹钟",
+    ) -> bool:
         self.alarm_calls += 1
+        self.alarm_modes.append(mode)
+        self.clock_shortcut_names.append(clock_shortcut_name)
         return True
 
 
@@ -68,6 +78,8 @@ def test_agent_dedupes_repeated_message(tmp_path) -> None:
     assert second.deduped
     assert backend.notify_calls == 1
     assert backend.alarm_calls == 1
+    assert backend.alarm_modes == ["both"]
+    assert backend.clock_shortcut_names == ["微信签到-时钟闹钟"]
     assert backend.open_calls == 1
 
     store.close()

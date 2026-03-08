@@ -132,13 +132,23 @@ class AppleScriptBackend(AutomationBackend):
         )
         return bool(output)
 
-    def trigger_alarm_now(self, alarm_name: str, alarm_body: str = "") -> bool:
+    def trigger_alarm_now(
+        self,
+        alarm_name: str,
+        alarm_body: str = "",
+        mode: str = "both",
+        clock_shortcut_name: str = "微信签到-时钟闹钟",
+    ) -> bool:
         script = self._script_paths.alarm_script
         if script is None:
             self._logger.warning("alarm script is not configured")
             return False
 
-        output = self._run_script(script, [alarm_name, alarm_body])
+        command = ["osascript", str(script), alarm_name, alarm_body, mode, clock_shortcut_name]
+        output = self._run_command_with_output(
+            command,
+            timeout_seconds=max(self._timeout_seconds, 20),
+        )
         return bool(output)
 
     def _snapshot_by_ax(self, target_group: str, limit: int) -> list[MessageSnapshot]:

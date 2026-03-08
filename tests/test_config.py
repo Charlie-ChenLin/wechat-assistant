@@ -18,6 +18,8 @@ def test_load_rules_success(tmp_path: Path) -> None:
         poll_interval_seconds: 2
         recent_message_limit: 5
         notification_level: 2
+        alarm_mode: reminder
+        clock_shortcut_name: "我的时钟闹钟"
         auto_open_target_group: true
         db_capture_enabled: true
         db_capture_preferred: false
@@ -35,6 +37,8 @@ def test_load_rules_success(tmp_path: Path) -> None:
     assert rules.keywords == ["签到"]
     assert rules.sign_check_window_minutes == 5
     assert rules.dedupe_window_seconds == 60
+    assert rules.alarm_mode == "reminder"
+    assert rules.clock_shortcut_name == "我的时钟闹钟"
     assert rules.db_capture_enabled is True
     assert rules.db_capture_preferred is False
     assert rules.db_auto_decrypt is True
@@ -62,3 +66,34 @@ def test_load_location_yaml_off_literal(tmp_path: Path) -> None:
 
     config = load_location_config(location_file)
     assert config.mode == "off"
+
+
+def test_load_rules_rejects_invalid_alarm_mode(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text(
+        """
+        target_group: "测试群"
+        keywords: ["签到"]
+        alarm_mode: invalid-mode
+        """,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="alarm_mode"):
+        load_rules_config(rules_file)
+
+
+def test_load_rules_accepts_clock_mode(tmp_path: Path) -> None:
+    rules_file = tmp_path / "rules.yaml"
+    rules_file.write_text(
+        """
+        target_group: "测试群"
+        keywords: ["签到"]
+        alarm_mode: clock
+        """,
+        encoding="utf-8",
+    )
+
+    rules = load_rules_config(rules_file)
+    assert rules.alarm_mode == "clock"
+    assert rules.clock_shortcut_name == "微信签到-时钟闹钟"

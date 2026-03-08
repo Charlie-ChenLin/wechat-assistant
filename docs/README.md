@@ -59,8 +59,14 @@
 ## 5.5 近 k 分钟签到 + 闹钟
 
 - 规则引擎只会匹配 `sign_check_window_minutes`（默认 3 分钟）窗口内消息。
-- 命中后会触发系统通知，并调用 `scripts/set_alarm_now.scpt` 创建并响铃：
-  - 闹钟名：`[微信群名]-签到`
+- 命中后会触发系统通知，并调用 `scripts/set_alarm_now.scpt`。
+- 可通过 `alarm_mode` 配置动作：
+  - `alarm`：立刻响铃（系统通知 + 声音）。
+  - `reminder`：仅创建提醒事项。
+  - `both`：同时执行以上两者。
+  - `clock`：调用 `clock_shortcut_name` 指定的 macOS 快捷指令（可在 Clock App 中创建闹钟/启动计时器）。
+- 名称统一为：`[微信群名]-签到`。
+- `clock` 模式下，若快捷指令执行失败，会自动降级为本地即时响铃。
 
 ## 6. 抓取调试
 

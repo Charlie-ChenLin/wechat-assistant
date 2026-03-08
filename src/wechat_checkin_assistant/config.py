@@ -17,6 +17,8 @@ class RulesConfig:
     poll_interval_seconds: int = 3
     recent_message_limit: int = 5
     notification_level: int = 2
+    alarm_mode: str = "both"
+    clock_shortcut_name: str = "微信签到-时钟闹钟"
     auto_open_target_group: bool = True
     switch_group_if_mismatch: bool = True
     ocr_fallback_enabled: bool = True
@@ -82,6 +84,8 @@ def load_rules_config(path: Path) -> RulesConfig:
         poll_interval_seconds=int(raw.get("poll_interval_seconds", 3)),
         recent_message_limit=int(raw.get("recent_message_limit", 5)),
         notification_level=int(raw.get("notification_level", 2)),
+        alarm_mode=str(raw.get("alarm_mode", "both")).strip().lower(),
+        clock_shortcut_name=str(raw.get("clock_shortcut_name", "微信签到-时钟闹钟")).strip(),
         auto_open_target_group=bool(raw.get("auto_open_target_group", True)),
         switch_group_if_mismatch=bool(raw.get("switch_group_if_mismatch", True)),
         ocr_fallback_enabled=bool(raw.get("ocr_fallback_enabled", True)),
@@ -105,6 +109,10 @@ def load_rules_config(path: Path) -> RulesConfig:
         raise ValueError("recent_message_limit must be >= 1")
     if config.notification_level not in (1, 2, 3):
         raise ValueError("notification_level must be 1, 2, or 3")
+    if config.alarm_mode not in {"alarm", "reminder", "both", "clock"}:
+        raise ValueError("alarm_mode must be one of: alarm, reminder, both, clock")
+    if not config.clock_shortcut_name:
+        raise ValueError("clock_shortcut_name must be non-empty")
 
     return config
 

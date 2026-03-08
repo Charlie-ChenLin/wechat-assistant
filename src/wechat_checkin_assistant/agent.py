@@ -82,7 +82,12 @@ class CheckinAgent:
             level=self._rules.notification_level,
         )
         alarm_name = f"{match.event.group_name}-签到"
-        self._backend.trigger_alarm_now(alarm_name=alarm_name, alarm_body=body)
+        self._backend.trigger_alarm_now(
+            alarm_name=alarm_name,
+            alarm_body=body,
+            mode=self._rules.alarm_mode,
+            clock_shortcut_name=self._rules.clock_shortcut_name,
+        )
 
         if self._rules.auto_open_target_group:
             opened = self._backend.open_target_group(self._rules.target_group)

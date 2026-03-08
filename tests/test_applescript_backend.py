@@ -74,17 +74,19 @@ def test_trigger_alarm_uses_alarm_script(tmp_path: Path, monkeypatch: pytest.Mon
 
     called = {}
 
-    def fake_run_script(script_path: Path, args: list[str]) -> str:
-        called["name"] = script_path.name
-        called["args"] = args
+    def fake_run_command_with_output(command: list[str], timeout_seconds: int) -> str:
+        called["command"] = command
+        called["timeout_seconds"] = timeout_seconds
         return "ok"
 
-    monkeypatch.setattr(backend, "_run_script", fake_run_script)
+    monkeypatch.setattr(backend, "_run_command_with_output", fake_run_command_with_output)
     ok = backend.trigger_alarm_now("目标群-签到", "请立即签到")
 
     assert ok is True
-    assert called["name"] == "alarm.scpt"
-    assert called["args"][0] == "目标群-签到"
+    assert called["command"][0] == "osascript"
+    assert called["command"][1].endswith("alarm.scpt")
+    assert called["command"][2:] == ["目标群-签到", "请立即签到", "both", "微信签到-时钟闹钟"]
+    assert called["timeout_seconds"] == 20
 
 
 def test_snapshot_keeps_ax_when_ax_has_real_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
