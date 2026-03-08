@@ -34,7 +34,7 @@ def _prepare_minimal_decrypted_tree(base_dir: Path) -> tuple[Path, str]:
     )
     conn.execute(
         "INSERT INTO contact(username, remark, nick_name) VALUES (?, ?, ?)",
-        (target_username, "", "新时代中国特色社会主义理论与实践"),
+        (target_username, "", "测试签到群"),
     )
     conn.execute(
         "INSERT INTO contact(username, remark, nick_name) VALUES (?, ?, ?)",
@@ -58,7 +58,7 @@ def _prepare_minimal_decrypted_tree(base_dir: Path) -> tuple[Path, str]:
     conn.execute(
         "INSERT INTO SessionTable(username, display_name, sort_timestamp, last_timestamp) "
         "VALUES (?, ?, ?, ?)",
-        (target_username, "新时代中国特色社会主义理论与实践", 200, 200),
+        (target_username, "测试签到群", 200, 200),
     )
     conn.commit()
     conn.close()
@@ -116,7 +116,7 @@ def test_local_db_fetcher_reads_recent_group_messages(tmp_path: Path) -> None:
         auto_decrypt=False,
     )
 
-    snapshots = fetcher.snapshot_messages("新时代中国特色社会主义理论与实践", limit=10)
+    snapshots = fetcher.snapshot_messages("测试签到群", limit=10)
 
     assert len(snapshots) == 2
     assert snapshots[0].message_id_hint.startswith("db-")
@@ -159,10 +159,10 @@ def test_local_db_fetcher_lists_sessions(tmp_path: Path) -> None:
         auto_decrypt=False,
     )
 
-    sessions = fetcher.list_sessions(limit=10, query="新时代")
+    sessions = fetcher.list_sessions(limit=10, query="测试")
     assert len(sessions) == 1
     assert sessions[0]["username"] == target_username
-    assert sessions[0]["display_name"] == "新时代中国特色社会主义理论与实践"
+    assert sessions[0]["display_name"] == "测试签到群"
     assert sessions[0]["has_messages"] is True
 
 
@@ -237,7 +237,7 @@ def test_local_db_fetcher_extracts_mini_program_title(tmp_path: Path) -> None:
     xml = (
         "wxid_sender:\\n"
         "<?xml version=\"1.0\"?><msg><appmsg>"
-        "<title>新中特第三次签到</title>"
+        "<title>测试群第三次签到</title>"
         "<sourcedisplayname>群签到助手</sourcedisplayname>"
         "</appmsg></msg>"
     )
@@ -249,7 +249,7 @@ def test_local_db_fetcher_extracts_mini_program_title(tmp_path: Path) -> None:
         db_path=decrypted_dir / "message" / "message_0.db",
         sender_id=2,
     )
-    assert "群签到助手: 新中特第三次签到" in text
+    assert "群签到助手: 测试群第三次签到" in text
 
 
 def test_local_db_fetcher_normalizes_revoke_xml(tmp_path: Path) -> None:

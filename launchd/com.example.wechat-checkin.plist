@@ -8,16 +8,16 @@
 
     <key>ProgramArguments</key>
     <array>
-      <string>/opt/anaconda3/envs/wechat-checkin/bin/wechat-checkin-agent</string>
+      <string>/ABS/PATH/TO/CONDA_ENV/bin/wechat-checkin-agent</string>
       <string>run</string>
       <string>--config-dir</string>
-      <string>/Users/lchen/Projects/wechat-checkin-assistant/config</string>
+      <string>/ABS/PATH/TO/PROJECT/config</string>
       <string>--scripts-dir</string>
-      <string>/Users/lchen/Projects/wechat-checkin-assistant/scripts</string>
+      <string>/ABS/PATH/TO/PROJECT/scripts</string>
       <string>--state-db</string>
-      <string>/Users/lchen/Projects/wechat-checkin-assistant/data/state.sqlite</string>
+      <string>/ABS/PATH/TO/PROJECT/data/state.sqlite</string>
       <string>--log-file</string>
-      <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/agent.log</string>
+      <string>/ABS/PATH/TO/PROJECT/logs/agent.log</string>
     </array>
 
     <key>RunAtLoad</key>
@@ -27,9 +27,9 @@
     <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/stdout.log</string>
+    <string>/ABS/PATH/TO/PROJECT/logs/stdout.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/lchen/Projects/wechat-checkin-assistant/logs/stderr.log</string>
+    <string>/ABS/PATH/TO/PROJECT/logs/stderr.log</string>
   </dict>
 </plist>
