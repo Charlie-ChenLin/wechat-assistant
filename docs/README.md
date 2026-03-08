@@ -1,115 +1,133 @@
-# Mac 微信签到助手运行说明
+# Mac 微信签到助手技术说明
 
-## 1. 核心架构
+## 1. 核心模块
 
-- `src/wechat_checkin_assistant/agent.py`: 主轮询流程。
-- `src/wechat_checkin_assistant/backends/applescript_backend.py`: AppleScript 自动化适配层。
-- `src/wechat_checkin_assistant/rules.py`: 群名 + 关键词/正则匹配。
-- `src/wechat_checkin_assistant/database.py`: SQLite 去重和状态持久化。
-- `src/wechat_checkin_assistant/location/`: 定位 provider 抽象与 mock。
-- `src/wechat_checkin_assistant/b_mode/`: B 版扩展骨架。
+- `src/wechat_checkin_assistant/agent.py`：主调度与单轮执行入口。
+- `src/wechat_checkin_assistant/config.py`：统一配置读取（`config/unified.yaml`）与占位配置转发。
+- `src/wechat_checkin_assistant/rules.py`：群名、关键词、正则、时间窗口匹配。
+- `src/wechat_checkin_assistant/database.py`：SQLite 去重与状态持久化。
+- `src/wechat_checkin_assistant/backends/applescript_backend.py`：UI 抓取、OCR 回退、通知与动作。
+- `src/wechat_checkin_assistant/backends/local_db_fetcher.py`：本地 DB 抓取与解密触发。
+- `src/wechat_checkin_assistant/location/`：定位 provider（`off`/`mock`/`command_bridge`）。
+- `src/wechat_checkin_assistant/b_mode/`：B 模式骨架（watcher/click/prefill）。
 
-## 2. AppleScript 文件
+## 2. 默认 Pipeline（技术视图）
 
-- `scripts/snapshot_wechat.scpt`: 提取可见文本（AX 不稳定时可能返回空列表）。
-- `scripts/open_target_group.scpt`: 打开微信搜索并切换到目标群。
-- `scripts/notify_hit.scpt`: 系统通知 + 声音提醒。
-- `scripts/get_main_wechat_window_bounds.scpt`: 定位微信主窗口区域。
-- `scripts/ocr_text.swift`: 主窗口截图 OCR（AX 抓取失败时的 fallback）。
-- `scripts/get_wechat_window_id.swift`: 获取微信主窗口 ID（用于后台窗口截图）。
+默认配置下，每次触发按以下顺序执行：
 
-如果微信升级导致元素树变化，优先调整 `snapshot_wechat.scpt` 与 `get_main_wechat_window_bounds.scpt`。
+1. 调度触发
+- 默认开启 `pipeline_schedule.interval_mode`：`08:00-22:00`，每 3 分钟触发一次。
+- `point_mode` 默认关闭；若开启则在 `-k/0/+k` 三个时点触发。
 
-## 2.5 本地数据库抓取（并列通道）
+2. 抓取层
+- 默认 `db_capture_enabled: true` 且 `db_capture_preferred: true`。
+- 先尝试 DB 通道；DB 不可用或无结果时再回退 UI（AX/OCR）。
 
-- 新增模块：`src/wechat_checkin_assistant/backends/local_db_fetcher.py`
-- 来源：`wechat-db-decrypt-macos` 的本地数据库解密/查询思路。
-- 读取路径：
-  - `decrypted/contact/contact.db`
-  - `decrypted/session/session.db`
-  - `decrypted/message/message_*.db`
-- 在 `rules.yaml` 中可配置：
-  - `db_capture_enabled`
-  - `db_capture_preferred`
-  - `db_auto_decrypt`
-  - `db_decrypt_repo_dir`
-  - `db_decrypted_dir`
-  - `db_keys_file`
-- `snapshot-debug --source db` 时不会走 UI 前台流程。
-- 若本地未生成 `decrypted/`，DB 通道会降级返回空结果；可通过 `doctor` 或 `snapshot-debug` 的 `db_diagnostics` 查看原因。
+3. 规则层
+- 只看近 `sign_check_window_minutes`（默认 3 分钟）消息。
+- 按 `keywords` + `regex_patterns` 判定命中。
 
-## 3. 定位策略
+4. 去重层
+- 通过 `dedupe_window_seconds` 防止重复提醒。
 
-- `off`: 不采集位置。
-- `mock`: 返回配置中的测试坐标（可加随机抖动）。
-- `command_bridge`: 仅占位接口，当前版本不执行外部虚拟定位流程。
+5. 动作层
+- 先发通知，再按 `alarm_mode` 执行 `alarm/reminder/both/clock`。
 
-## 4. B 模式（增强）
+## 3. AppleScript 与脚本文件
 
-`feature_flags` 全部默认关闭。即使配置打开，当前只会记录日志占位，不会执行自动点击/预填。
+- `scripts/snapshot_wechat.scpt`：AX 文本抓取。
+- `scripts/open_target_group.scpt`：激活微信并切换到目标群。
+- `scripts/notify_hit.scpt`：系统通知与声音提醒。
+- `scripts/set_alarm_now.scpt`：提醒/闹钟动作。
+- `scripts/get_main_wechat_window_bounds.scpt`：定位微信主窗口。
+- `scripts/get_wechat_window_id.swift`：获取微信窗口 ID（后台截图用）。
+- `scripts/ocr_text.swift`：OCR 回退链路。
+- `scripts/warmup_wechat_sessions.scpt`：自动遍历会话，替代手工点会话做 DB key 预热。
 
-## 5. 失败降级
+## 4. DB 通道说明（默认优先）
 
-- 微信未启动 / 脚本调用失败：当轮跳过，下轮继续。
-- 消息匹配失败：不触发提醒。
-- 去重命中：不重复提醒。
-- AX 读取不到消息：自动降级到 OCR 抓取。
-- Hammerspoon 不存在：自动回退到 A 版。
+### 4.1 关键配置
 
-## 5.5 近 k 分钟签到 + 闹钟
+在 `config/unified.yaml -> rules` 中：
 
-- 规则引擎只会匹配 `sign_check_window_minutes`（默认 3 分钟）窗口内消息。
-- 命中后会触发系统通知，并调用 `scripts/set_alarm_now.scpt`。
-- 可通过 `alarm_mode` 配置动作：
-  - `alarm`：立刻响铃（系统通知 + 声音）。
-  - `reminder`：仅创建提醒事项。
-  - `both`：同时执行以上两者。
-  - `clock`：调用 `clock_shortcut_name` 指定的 macOS 快捷指令（可在 Clock App 中创建闹钟/启动计时器）。
-- 名称统一为：`[微信群名]-签到`。
-- `clock` 模式下，若快捷指令执行失败，会自动降级为本地即时响铃。
+- `db_capture_enabled`
+- `db_capture_preferred`
+- `db_auto_decrypt`
+- `db_decrypt_repo_dir`
+- `db_decrypted_dir`
+- `db_keys_file`
 
-## 5.6 Pipeline 调度模式
+路径解析规则：
 
-- `pipeline_schedule.interval_mode`
-  - `enabled: true` 时启用区间轮询模式。
-  - `windows` 支持多个时间区间，格式 `HH:MM-HH:MM`。
-  - 在每个区间内每隔 `k_minutes` 触发一次完整 pipeline。
-- `pipeline_schedule.point_mode`
-  - `enabled: true` 时启用定点查询模式。
-  - `times` 支持多个定点，格式 `HH:MM`。
-  - 对每个定点在 `-k/0/+k` 分钟各触发一次（总计三次）。
-- 两个模式可同时开启；若在同一分钟同时命中多个调度，agent 只跑一次 `run_once`，并记录多个触发原因。
-- 若两个模式都关闭，则回退到 `poll_interval_seconds` 按秒轮询。
+- `db_decrypt_repo_dir` 默认：`wechat-db-decrypt-macos`
+- `db_decrypted_dir` 为空时：`<repo>/decrypted`
+- `db_keys_file` 为空时：`<repo>/wechat_keys.json`
 
-## 6. 抓取调试
+### 4.2 key 与解密准备
 
-可用以下命令打印当前抓到的文本（用于排查关键词未命中）：
+常用命令：
 
 ```bash
-# UI 抓取
-python -m wechat_checkin_assistant.main snapshot-debug \
-  --group "新时代中国特色社会主义理论与实践" \
-  --limit 30 \
-  --source ui \
-  --ocr-fallback-enabled
+# 预热会话（会临时激活微信前台）
+python -m wechat_checkin_assistant.main db-key-warmup --steps 80 --dwell-seconds 0.25
 
-# 本地数据库抓取
-python -m wechat_checkin_assistant.main snapshot-debug \
-  --group "新时代中国特色社会主义理论与实践" \
-  --limit 30 \
-  --source db
-
-# DB 通道独立调试
-python -m wechat_checkin_assistant.main db-debug \
-  --list-sessions \
-  --sessions-limit 20 \
-  --group "新时代中国特色社会主义理论与实践" \
-  --limit 30
-
-# DB 通道准备（尝试 key 扫描 + 解密）
+# 准备 DB（默认: warmup + key_scan + decrypt）
 python -m wechat_checkin_assistant.main db-prepare
 ```
 
-后台抓取模式：
-- `background_capture_enabled: true`：优先按微信窗口 ID 截图，不强制把微信切到前台。
-- `switch_group_if_mismatch: false`：如果当前活跃会话不是目标群，直接跳过，不执行前台切群。
+说明：
+
+- `db-prepare` 仅在 key 文件缺失时触发 key 扫描。
+- key 扫描依赖 `find_key_memscan.py`，可能受 SIP / 调试附加权限限制。
+- 若无法自动扫描，可手动提供 `wechat_keys.json` 并设置 `db_keys_file`。
+
+### 4.3 DB 抓取验证
+
+```bash
+python -m wechat_checkin_assistant.main db-debug \
+  --list-sessions \
+  --sessions-limit 30 \
+  --group "你的群名" \
+  --limit 30
+
+python -m wechat_checkin_assistant.main snapshot-debug \
+  --group "你的群名" \
+  --limit 30 \
+  --source db
+```
+
+## 5. 调度与动作策略
+
+- `interval_mode`：一个或多个时间区间内每隔 `k_minutes` 运行一次。
+- `point_mode`：每个定点运行三次（`-k/0/+k`）。
+- 两模式都关闭时，回退 `poll_interval_seconds` 秒级轮询。
+
+动作模式：
+
+- `alarm`：本地立即响铃（通知 + 声音）。
+- `reminder`：仅创建提醒事项。
+- `both`：两者同时执行（默认）。
+- `clock`：调用 `shortcuts run <clock_shortcut_name>`，失败时回退为本地响铃。
+
+## 6. 失败降级行为
+
+- 微信未运行 / 脚本失败：本轮跳过，下轮继续。
+- 群名不匹配 / 规则不命中：不触发动作。
+- 去重命中：不重复提醒。
+- AX 读取失败：自动走 OCR 回退。
+- 未安装 Hammerspoon：B 模式相关流程自动降级。
+
+## 7. 常用诊断命令
+
+```bash
+# 环境与脚本检查
+python -m wechat_checkin_assistant.main doctor
+
+# UI/DB/AUTO 抓取调试
+python -m wechat_checkin_assistant.main snapshot-debug --group "你的群名" --source ui --limit 30 --ocr-fallback-enabled
+python -m wechat_checkin_assistant.main snapshot-debug --group "你的群名" --source db --limit 30
+python -m wechat_checkin_assistant.main snapshot-debug --group "你的群名" --source auto --limit 30 --ocr-fallback-enabled
+
+# 单轮执行
+python -m wechat_checkin_assistant.main run --once
+```
