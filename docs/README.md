@@ -1,0 +1,90 @@
+# Mac 微信签到助手运行说明
+
+## 1. 核心架构
+
+- `src/wechat_checkin_assistant/agent.py`: 主轮询流程。
+- `src/wechat_checkin_assistant/backends/applescript_backend.py`: AppleScript 自动化适配层。
+- `src/wechat_checkin_assistant/rules.py`: 群名 + 关键词/正则匹配。
+- `src/wechat_checkin_assistant/database.py`: SQLite 去重和状态持久化。
+- `src/wechat_checkin_assistant/location/`: 定位 provider 抽象与 mock。
+- `src/wechat_checkin_assistant/b_mode/`: B 版扩展骨架。
+
+## 2. AppleScript 文件
+
+- `scripts/snapshot_wechat.scpt`: 提取可见文本（AX 不稳定时可能返回空列表）。
+- `scripts/open_target_group.scpt`: 打开微信搜索并切换到目标群。
+- `scripts/notify_hit.scpt`: 系统通知 + 声音提醒。
+- `scripts/get_main_wechat_window_bounds.scpt`: 定位微信主窗口区域。
+- `scripts/ocr_text.swift`: 主窗口截图 OCR（AX 抓取失败时的 fallback）。
+- `scripts/get_wechat_window_id.swift`: 获取微信主窗口 ID（用于后台窗口截图）。
+
+如果微信升级导致元素树变化，优先调整 `snapshot_wechat.scpt` 与 `get_main_wechat_window_bounds.scpt`。
+
+## 2.5 本地数据库抓取（并列通道）
+
+- 新增模块：`src/wechat_checkin_assistant/backends/local_db_fetcher.py`
+- 来源：`wechat-db-decrypt-macos` 的本地数据库解密/查询思路。
+- 读取路径：
+  - `decrypted/contact/contact.db`
+  - `decrypted/session/session.db`
+  - `decrypted/message/message_*.db`
+- 在 `rules.yaml` 中可配置：
+  - `db_capture_enabled`
+  - `db_capture_preferred`
+  - `db_auto_decrypt`
+  - `db_decrypt_repo_dir`
+  - `db_decrypted_dir`
+  - `db_keys_file`
+- `snapshot-debug --source db` 时不会走 UI 前台流程。
+- 若本地未生成 `decrypted/`，DB 通道会降级返回空结果；可通过 `doctor` 或 `snapshot-debug` 的 `db_diagnostics` 查看原因。
+
+## 3. 定位策略
+
+- `off`: 不采集位置。
+- `mock`: 返回配置中的测试坐标（可加随机抖动）。
+- `command_bridge`: 仅占位接口，当前版本不执行外部虚拟定位流程。
+
+## 4. B 模式（增强）
+
+`feature_flags` 全部默认关闭。即使配置打开，当前只会记录日志占位，不会执行自动点击/预填。
+
+## 5. 失败降级
+
+- 微信未启动 / 脚本调用失败：当轮跳过，下轮继续。
+- 消息匹配失败：不触发提醒。
+- 去重命中：不重复提醒。
+- AX 读取不到消息：自动降级到 OCR 抓取。
+- Hammerspoon 不存在：自动回退到 A 版。
+
+## 6. 抓取调试
+
+可用以下命令打印当前抓到的文本（用于排查关键词未命中）：
+
+```bash
+# UI 抓取
+python -m wechat_checkin_assistant.main snapshot-debug \
+  --group "新时代中国特色社会主义理论与实践" \
+  --limit 30 \
+  --source ui \
+  --ocr-fallback-enabled
+
+# 本地数据库抓取
+python -m wechat_checkin_assistant.main snapshot-debug \
+  --group "新时代中国特色社会主义理论与实践" \
+  --limit 30 \
+  --source db
+
+# DB 通道独立调试
+python -m wechat_checkin_assistant.main db-debug \
+  --list-sessions \
+  --sessions-limit 20 \
+  --group "新时代中国特色社会主义理论与实践" \
+  --limit 30
+
+# DB 通道准备（尝试 key 扫描 + 解密）
+python -m wechat_checkin_assistant.main db-prepare
+```
+
+后台抓取模式：
+- `background_capture_enabled: true`：优先按微信窗口 ID 截图，不强制把微信切到前台。
+- `switch_group_if_mismatch: false`：如果当前活跃会话不是目标群，直接跳过，不执行前台切群。
