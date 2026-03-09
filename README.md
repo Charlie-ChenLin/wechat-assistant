@@ -67,7 +67,7 @@ xcode-select --install
 ### 2.2 拉取代码
 
 ```bash
-git clone <your-repo-url>
+git clone git@github.com:Charlie-ChenLin/wechat-assistant.git
 cd wechat-checkin-assistant
 ```
 
